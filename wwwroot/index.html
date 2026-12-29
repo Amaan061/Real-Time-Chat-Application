@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PulseChat — Real-Time Chat (.NET &amp; SignalR)</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Join Screen Overlay -->
+    <div id="joinScreen" class="join-overlay">
+        <div class="join-card">
+            <div class="brand-row">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1>PulseChat</h1>
+                    <p class="subtitle">Real-time messaging powered by ASP.NET Core &amp; SignalR</p>
+                </div>
+            </div>
+
+            <form id="joinForm" autocomplete="off">
+                <label class="field-label" for="usernameInput">Display name</label>
+                <input
+                    id="usernameInput"
+                    type="text"
+                    maxlength="24"
+                    placeholder="e.g. Amaan"
+                    required
+                    autofocus
+                />
+
+                <label class="field-label" for="initialRoomSelect">Starting room</label>
+                <select id="initialRoomSelect">
+                    <option value="general"># general — General discussion &amp; updates</option>
+                    <option value="tech"># tech — Engineering, .NET &amp; SignalR</option>
+                    <option value="random"># random — Casual chat &amp; off-topic</option>
+                    <option value="announcements"># announcements — Important releases</option>
+                </select>
+
+                <button id="joinButton" type="submit" class="btn-primary">
+                    <span>Join Chat</span>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </button>
+                <p id="joinError" class="error-text" role="alert"></p>
+            </form>
+
+            <div class="join-features">
+                <span>Live Rooms</span>
+                <span>Direct Messages</span>
+                <span>Typing Indicators</span>
+                <span>Auto Reconnect</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Chat App Shell -->
+    <div id="appShell" class="app-shell hidden">
+        <!-- Left Sidebar: Rooms & DMs -->
+        <aside id="leftSidebar" class="sidebar sidebar-left">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <div class="brand-logo small" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                    </div>
+                    <span class="brand-name">PulseChat</span>
+                </div>
+                <span id="connectionBadge" class="status-pill status-connecting">Connecting</span>
+            </div>
+
+            <div class="sidebar-scroll">
+                <div class="section-header">
+                    <span>Rooms</span>
+                    <button id="openCreateRoomBtn" class="icon-btn" title="Create new room" aria-label="Create new room">+</button>
+                </div>
+                <ul id="roomList" class="nav-list"></ul>
+
+                <div class="section-header mt-lg">
+                    <span>Direct Messages</span>
+                </div>
+                <ul id="dmList" class="nav-list"></ul>
+            </div>
+
+            <div class="user-footer">
+                <div id="myAvatar" class="avatar"></div>
+                <div class="user-meta">
+                    <div id="myUsername" class="user-name">User</div>
+                    <div class="user-status"><span class="dot-online"></span> Online</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Chat Area -->
+        <main class="chat-main">
+            <header class="chat-header">
+                <div class="chat-header-left">
+                    <button id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Toggle rooms sidebar">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+                    <div>
+                        <h2 id="activeChatTitle">#general</h2>
+                        <p id="activeChatSubtitle" class="chat-subtitle">General discussion and team updates</p>
+                    </div>
+                </div>
+                <div class="chat-header-right">
+                    <div class="online-counter">
+                        <span class="dot-online"></span>
+                        <span id="onlineCountLabel">0 online</span>
+                    </div>
+                    <button id="mobileUsersBtn" class="icon-btn mobile-only" aria-label="Toggle online users">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <section id="messageList" class="message-list" aria-live="polite"></section>
+
+            <div id="typingIndicator" class="typing-indicator" aria-live="polite"></div>
+
+            <footer class="composer">
+                <div id="emojiPicker" class="emoji-picker hidden" role="menu" aria-label="Quick emojis"></div>
+                <form id="messageForm" class="composer-form" autocomplete="off">
+                    <button id="emojiBtn" type="button" class="icon-btn" title="Insert emoji" aria-label="Insert emoji">😊</button>
+                    <input
+                        id="messageInput"
+                        type="text"
+                        maxlength="2000"
+                        placeholder="Message #general..."
+                    />
+                    <button id="sendBtn" type="submit" class="btn-send" aria-label="Send message">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </form>
+            </footer>
+        </main>
+
+        <!-- Right Sidebar: Online Users -->
+        <aside id="rightSidebar" class="sidebar sidebar-right">
+            <div class="sidebar-header">
+                <span class="section-title">Online Members</span>
+                <span id="memberBadge" class="badge">0</span>
+            </div>
+            <div class="sidebar-scroll">
+                <ul id="userList" class="user-list"></ul>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Create Room Modal -->
+    <div id="createRoomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createRoomHeading">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="createRoomHeading">Create a new room</h3>
+                <button id="closeCreateRoomBtn" class="icon-btn" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="createRoomForm" autocomplete="off">
+                <label class="field-label" for="newRoomName">Room name</label>
+                <input id="newRoomName" type="text" maxlength="28" placeholder="e.g. backend-team" required />
+
+                <label class="field-label" for="newRoomDesc">Description (optional)</label>
+                <input id="newRoomDesc" type="text" maxlength="100" placeholder="What is this room about?" />
+
+                <p id="createRoomError" class="error-text" role="alert"></p>
+
+                <div class="modal-actions">
+                    <button type="button" id="cancelCreateRoomBtn" class="btn-secondary">Cancel</button>
+                    <button type="submit" class="btn-primary">Create Room</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script src="js/chat.js"></script>
+</body>
+</html>
